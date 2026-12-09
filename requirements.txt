@@ -1,0 +1,10 @@
+pillow
+hachoir
+python-docx
+openpyxl
+python-pptx
+pypdf
+striprtf
+beautifulsoup4
+charset-normalizer
+tqdm

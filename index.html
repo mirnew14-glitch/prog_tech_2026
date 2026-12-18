@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Скрепыш++</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f5f7; color: #1d2733;
+           font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { background: #1f3a4d; color: #fff; padding: 16px 24px; }
+    header h1 { margin: 0; font-size: 22px; }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 16px; display: grid;
+           grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
+    section { background: #fff; border: 1px solid #dce2e8; border-radius: 8px; padding: 20px; }
+    .wide { grid-column: 1 / -1; }
+    .side { display: grid; gap: 20px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    .total { font-size: 72px; font-weight: 700; line-height: 1; color: #1f6f8b; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e6ebef; vertical-align: top; }
+    th { font-size: 14px; color: #55636f; }
+    td { overflow-wrap: anywhere; }
+    .num { text-align: right; white-space: nowrap; }
+    form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    label { display: grid; gap: 4px; font-size: 14px; color: #55636f; }
+    label.grow { flex: 1 1 240px; }
+    select, input, button { font: inherit; padding: 8px 10px; border: 1px solid #b4bfc9;
+                            border-radius: 6px; background: #fff; color: #1d2733; }
+    button { background: #1f6f8b; border-color: #1f6f8b; color: #fff; cursor: pointer; }
+    .note { margin: 16px 0 0; padding: 12px; background: #fff6dd; border-radius: 6px; }
+    .found { margin: 16px 0 8px; }
+    @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+<header><h1>Скрепыш++</h1></header>
+<main>
+
+{% if db_error %}
+  <section class="wide">
+    <h2>Не удалось прочитать базу данных</h2>
+    <p>Сначала заполните её: <code>python sp.py</code>, затем обновите страницу.</p>
+    <p>Ошибка: {{ db_error }}</p>
+  </section>
+{% else %}
+
+  <!-- Задача 5: поиск -->
+  <section class="wide">
+    <h2>Поиск по метаинформации</h2>
+    <form method="get" action="/">
+      <label>Поле
+        <select name="field">
+          {% for c in columns %}
+          <option value="{{ c }}" {% if c == field %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="grow">Значение (точное совпадение)
+        <input type="text" name="value" value="{{ value or '' }}">
+      </label>
+      <button type="submit">Найти</button>
+    </form>
+
+    {% if message %}
+      <p class="note">{{ message }}</p>
+    {% elif results is not none and not results %}
+      <p class="note">Ничего не найдено: нет файлов, у которых {{ field }} = «{{ value }}».</p>
+    {% elif results %}
+      <p class="found">Найдено файлов: {{ results|length }}</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Название</th><th>Путь</th><th class="num">Размер</th>
+          {% if field not in ("name", "path", "size") %}<th>{{ field }}</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for f in results %}
+          <tr><td>{{ f.name }}</td><td>{{ f.path }}</td>
+            <td class="num" title="{{ f.size }} байт">{{ f.size|filesize }}</td>
+            {% if field not in ("name", "path", "size") %}<td>{{ f.found }}</td>{% endif %}</tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% endif %}
+  </section>
+
+  <div class="side">
+    <!-- Задача 2: общее количество -->
+    <section>
+      <h2>Всего файлов</h2>
+      <div class="total">{{ total }}</div>
+    </section>
+
+    <!-- Задача 4: расширения -->
+    <section>
+      <h2>Файлы по расширениям</h2>
+      <table>
+        <thead><tr><th>Расширение</th><th class="num">Файлов</th></tr></thead>
+        <tbody>
+        {% for e in extensions %}
+          <tr><td>{{ e.ext or "без расширения" }}</td><td class="num">{{ e.n }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Задача 3: топ-10 -->
+  <section>
+    <h2>Топ-10 файлов по размеру</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>Название</th><th>Путь</th><th class="num">Размер</th></tr></thead>
+      <tbody>
+      {% for f in top %}
+        <tr><td>{{ loop.index }}</td><td>{{ f.name }}</td><td>{{ f.path }}</td>
+          <td class="num" title="{{ f.size }} байт">{{ f.size|filesize }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+{% endif %}
+</main>
+</body>
+</html>

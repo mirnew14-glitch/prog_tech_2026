@@ -8,3 +8,4 @@ striprtf
 beautifulsoup4
 charset-normalizer
 tqdm
+flask

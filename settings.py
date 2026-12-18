@@ -1,1 +1,1 @@
-DATADIR = "../data"
+DATADIR = "../SNA-Intro"

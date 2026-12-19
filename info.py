@@ -6,6 +6,7 @@
 список полей, которые она может заполнить (из них строится таблица в БД).
 """
 import os.path
+import re
 from datetime import datetime
 
 from PIL import Image, ExifTags
@@ -54,7 +55,7 @@ def get_default(path):
     return {
         "path": path,
         "name": os.path.basename(path),
-        "ext": path.split(".")[-1].lower(),
+        "ext": os.path.splitext(path)[1][1:].lower(),
         "size": os.path.getsize(path),
         "mtime": _dt(datetime.fromtimestamp(os.path.getmtime(path))),
         "ctime": _dt(datetime.fromtimestamp(os.path.getctime(path))),
@@ -205,10 +206,27 @@ def get_txt(path):
     return res
 
 
+def _decode_rtf(raw):
+    """Байты rtf-файла -> строка.
+    Сначала пробуем utf-8, затем кодировку, указанную в самом файле
+    (\\ansicpg1251 — русская Windows, \\ansicpg1252 — западная), затем cp1251."""
+    encodings = ["utf-8"]
+    declared = re.search(rb"\\ansicpg(\d+)", raw)
+    if declared:
+        encodings.append("cp" + declared.group(1).decode())
+    encodings.append("cp1251")
+    for encoding in encodings:
+        try:
+            return raw.decode(encoding)
+        except (UnicodeDecodeError, LookupError):  # не подошла или неизвестна
+            continue
+    return raw.decode("cp1251", errors="replace")
+
+
 @fields("lines", "words", "chars")
 def get_rtf(path):
-    with open(path, encoding="utf-8", errors="ignore") as f:
-        text = rtf_to_text(f.read())
+    with open(path, "rb") as f:
+        text = rtf_to_text(_decode_rtf(f.read()), errors="replace")
     return _text_stats(text)
 
 

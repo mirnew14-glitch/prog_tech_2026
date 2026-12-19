@@ -1,6 +1,7 @@
 """
 Летописец: берёт мета-информацию о файлах и записывает её в базу sqlite3.
 """
+import os
 import sqlite3
 
 from tqdm import tqdm
@@ -31,15 +32,29 @@ class Letopisets:
     # ------------------------------------------------------------ сбор данных
 
     def get_info(self, path):
-        """Мета-информация об одном файле: общие поля + поля по типу файла."""
-        result = info.get_default(path)
-        func = getattr(info, f"get_{result['ext']}", info.get_unknown)
+        """Мета-информация об одном файле: общие поля + поля по типу файла.
+        Любая ошибка попадает в поле error и не останавливает программу."""
+        # то, что известно о файле, даже если открыть его не удастся
+        result = {"path": path, "name": os.path.basename(path)}
         try:
+            result.update(info.get_default(path))
+            func = getattr(info, f"get_{result['ext']}", info.get_unknown)
             result.update(func(path))
         except Exception as e:
-            # битый файл не должен ронять всю программу
             result["error"] = f"{type(e).__name__}: {e}"
-        return result
+        return {key: self._clean(value) for key, value in result.items()}
+
+    @staticmethod
+    def _clean(value):
+        """Готовит значение к записи в БД."""
+        if value is None or isinstance(value, float):
+            return value
+        if isinstance(value, int) and abs(value) < 2 ** 63:  # больше sqlite не хранит
+            return value
+        # испорченные символы заменяем на «?», иначе sqlite откажется их писать
+        text = str(value).encode("utf-8", errors="replace").decode("utf-8")
+        # пустая строка (или одни пробелы) -> None, чтобы в БД был NULL
+        return text if text.strip() else None
 
     def collect(self, data_dir):
         """Обходит папку и собирает мета-информацию обо всех файлах."""
